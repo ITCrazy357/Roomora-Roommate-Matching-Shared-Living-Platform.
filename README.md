@@ -200,6 +200,10 @@ Kiểm thử HTTP/E2E backend dùng PostgreSQL thật. Chuẩn bị **database k
 
 Repository có Docker image cho API, frontend và migration; Compose triển khai kèm Caddy, PostgreSQL và Redis. Workflow CI kiểm tra mã nguồn, migrations, tests và build images. Workflow phát hành xuất images lên GHCR theo commit SHA sau khi CI của lần push lên `main` thành công.
 
+CI gọi thêm browser journeys với database kiểm thử riêng; cả backend, frontend và browser journeys phải thành công trước khi CI build images. `Roomora images` chỉ publish sau CI thành công, nhưng không tự triển khai Render hoặc Vercel. Nếu hai dịch vụ bật auto-deploy theo push, chúng có thể triển khai trước khi CI hoàn tất: cần cấu hình kiểm tra bắt buộc trên pull request và kiểm tra auto-deploy ở từng dashboard. Không coi publish image hay healthcheck là bằng chứng production đang chạy đúng commit.
+
+Triển khai hiện tại dùng frontend Vercel, API Render và PostgreSQL Aiven. Backup mã hóa chạy qua GitHub Actions với secret URL Aiven, CA Aiven và khóa backup; giữ khóa riêng ngoài GitHub. Sau mỗi lần thay cấu hình backup, chạy thủ công và xác nhận cả upload lẫn restore drill. Trước migration production, xác nhận backup khôi phục được; sau deploy, đối chiếu commit trong Render/Vercel và kiểm tra readiness. Nếu cần rollback, xem lại khả năng tương thích schema trước khi quay ứng dụng về commit cũ; không tự rollback database hoặc ghi đè dữ liệu production.
+
 - [Hướng dẫn vận hành](docs/operations.md): cấu hình, triển khai, healthcheck, log và backup/restore.
 - [Redis](docs/redis.md): rate limit dùng chung, cache và hành vi khi mất kết nối.
 - [Frontend](frontend/README.md): cấu hình frontend, bao gồm phương án proxy Vercel → Render.

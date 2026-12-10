@@ -1,9 +1,9 @@
 name: Roomora browser journeys
-on: [push, pull_request, workflow_dispatch]
+on: [workflow_call, workflow_dispatch]
 permissions:
   contents: read
 concurrency:
-  group: browser-journeys-${{ github.ref }}
+  group: browser-journeys-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   journeys:

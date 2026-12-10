@@ -28,6 +28,15 @@ jobs:
           node-version: "22"
       - name: Check archive and restore policies
         run: node --experimental-strip-types --test scripts/backup-archive.test.mjs scripts/restore-encrypted-backup.test.mjs
+      - name: Prepare Aiven CA certificate when configured
+        env:
+          AIVEN_CA_BASE64: ${{ secrets.ROOMORA_BACKUP_AIVEN_CA_BASE64 }}
+        run: |
+          if [ -n "$AIVEN_CA_BASE64" ]; then
+            node -e 'const {X509Certificate}=require("node:crypto"); const {writeFileSync}=require("node:fs"); const p=process.env.AIVEN_CA_BASE64.trim(); if (!/^[A-Za-z0-9+/]+={0,2}$/.test(p) || Buffer.from(p,"base64").toString("base64") !== p) throw new Error("Invalid CA encoding"); const pem=Buffer.from(p,"base64"); new X509Certificate(pem); writeFileSync(process.env.RUNNER_TEMP + "/roomora-aiven-ca.pem", pem, {mode:0o600});'
+            echo "ROOMORA_BACKUP_CA_FILE=$RUNNER_TEMP/roomora-aiven-ca.pem" >> "$GITHUB_ENV"
+            echo "ROOMORA_BACKUP_AIVEN_CA_CONFIGURED=true" >> "$GITHUB_ENV"
+          fi
       - name: Validate backup settings without revealing secrets
         run: node scripts/run-database-backup.mjs --check-config
       - name: Export and encrypt without a plaintext dump on disk

@@ -63,12 +63,18 @@ test("encrypted backups authenticate content and never publish failed plaintext"
   }
 });
 
-test("Render export requires TLS, bounded client versions and private credential env", () => {
+test("Render and Aiven exports require verified TLS and bounded client versions", () => {
   const cfg = backupConnection(
     "postgresql://fixture:fixture-only@dpg-example.oregon-postgres.render.com/roomora",
   );
   assert.equal(cfg.PGSSLMODE, "verify-full");
   assert.equal(cfg.image, "postgres:18");
+  const aiven = backupConnection("postgresql://fixture:fixture-only@roomora-example.aivencloud.com:16414/defaultdb");
+  assert.equal(aiven.PGSSLMODE, "verify-full");
+  assert.equal(aiven.PGPORT, "16414");
+  const base = { ROOMORA_BACKUP_KEY: Buffer.alloc(32, 7).toString("base64"), ROOMORA_BACKUP_DATABASE_URL: "postgresql://fixture:fixture-only@roomora-example.aivencloud.com:16414/defaultdb" };
+  assert.deepEqual(inspectBackupConfiguration(base).issues, ["BACKUP_AIVEN_CA_REQUIRED"]);
+  assert.equal(inspectBackupConfiguration({ ...base, ROOMORA_BACKUP_AIVEN_CA_CONFIGURED: "true" }).configured, true);
   assert.throws(() =>
     backupConnection("postgresql://fixture:fixture-only@example.com/roomora"),
   );
@@ -187,7 +193,7 @@ test("preflight explains bad or missing settings without printing any secret val
   const report = JSON.parse(result.stderr);
   assert.deepEqual(report.issues, [
     "BACKUP_KEY_INVALID_BASE64_32_BYTES",
-    "BACKUP_DATABASE_URL_NOT_RENDER",
+    "BACKUP_DATABASE_URL_UNSUPPORTED_HOST",
   ]);
   for (const forbidden of [
     "fixture-private-invalid-key",

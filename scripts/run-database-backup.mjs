@@ -11,7 +11,8 @@ const configurationCodes = new Set([
   "BACKUP_DATABASE_URL_MISSING",
   "BACKUP_DATABASE_URL_INVALID",
   "BACKUP_DATABASE_URL_USE_EXTERNAL",
-  "BACKUP_DATABASE_URL_NOT_RENDER",
+  "BACKUP_DATABASE_URL_UNSUPPORTED_HOST",
+  "BACKUP_AIVEN_CA_REQUIRED",
   "BACKUP_DATABASE_URL_CREDENTIALS_MISSING",
   "BACKUP_DATABASE_NAME_INVALID",
   "BACKUP_POSTGRES_MAJOR_INVALID",
@@ -50,11 +51,11 @@ export function backupConnection(value, major = "18") {
   }
   if (!["postgres:", "postgresql:"].includes(url.protocol))
     throw failure("BACKUP_DATABASE_URL_INVALID");
-  if (!url.hostname.endsWith(".render.com")) {
+  if (!url.hostname.endsWith(".render.com") && !url.hostname.endsWith(".aivencloud.com")) {
     throw failure(
       url.hostname.startsWith("dpg-") && !url.hostname.includes(".")
         ? "BACKUP_DATABASE_URL_USE_EXTERNAL"
-        : "BACKUP_DATABASE_URL_NOT_RENDER",
+        : "BACKUP_DATABASE_URL_UNSUPPORTED_HOST",
     );
   }
   if (!url.username || !url.password)
@@ -98,7 +99,9 @@ export function inspectBackupConfiguration(env = process.env) {
   }
   const major = env.ROOMORA_POSTGRES_MAJOR || "18";
   try {
-    backupConnection(env.ROOMORA_BACKUP_DATABASE_URL, major);
+    const connection = backupConnection(env.ROOMORA_BACKUP_DATABASE_URL, major);
+    if (connection.PGHOST.endsWith(".aivencloud.com") && env.ROOMORA_BACKUP_AIVEN_CA_CONFIGURED !== "true")
+      issues.push("BACKUP_AIVEN_CA_REQUIRED");
   } catch (error) {
     issues.push(
       configurationCodes.has(error.backupCode)
